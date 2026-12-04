@@ -1,3 +1,4 @@
+import type { SharedDoc } from "./docs";
 import type { Itinerary } from "./itineraries";
 import type { Link } from "./links";
 import type { Point } from "./points";
@@ -26,7 +27,7 @@ export interface EntityMap {
   points: Point;
   itineraries: Itinerary;
   links: Link;
-  docs: Entity;
+  docs: SharedDoc;
 }
 
 export type Store = { [C in Collection]: Record<string, EntityMap[C]> };

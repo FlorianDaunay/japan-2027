@@ -114,3 +114,21 @@ export const useData = create<DataState>()(
     }
   )
 );
+
+/** Group files (shared documents) live next to the data, at `data/files/…`; they bypass the JSON cache. */
+export const groupFiles = {
+  upload: (path: string, base64: string, author: string) => {
+    if (!client) return Promise.reject(new Error("sync disabled"));
+    return writes.run(() => client.putBase64(path, base64, `files: ${author} shares ${path.split("/").pop()}`));
+  },
+  download: async (path: string) => {
+    if (!client) throw new Error("sync disabled");
+    const sha = await client.sha(path);
+    if (!sha) throw new Error("missing");
+    return client.blobBase64(sha);
+  },
+  remove: (path: string, author: string) => {
+    if (!client) return Promise.resolve();
+    return writes.run(() => client.remove(path, `files: ${author} unshares ${path.split("/").pop()}`));
+  },
+};

@@ -63,8 +63,13 @@ export class GitHubClient {
   }
 
   async blob(sha: string): Promise<string> {
+    return fromBase64(await this.blobBase64(sha));
+  }
+
+  /** Raw file content as base64 (for images, PDFs). */
+  async blobBase64(sha: string): Promise<string> {
     const data = await this.request<{ content: string }>(`/git/blobs/${sha}`);
-    return fromBase64(data.content);
+    return data.content.replace(/\s/g, "");
   }
 
   /** Current sha of a file, or undefined if it does not exist. */
@@ -83,10 +88,15 @@ export class GitHubClient {
    * between) is retried once against the latest version: last write wins, per file.
    */
   async put(path: string, text: string, message: string, sha?: string): Promise<string> {
+    return this.putBase64(path, toBase64(text), message, sha);
+  }
+
+  /** Same as `put`, for content that is already base64 (binary files). */
+  async putBase64(path: string, content: string, message: string, sha?: string): Promise<string> {
     const send = (s?: string) =>
       this.request<{ content: { sha: string } }>(`/contents/${path}`, {
         method: "PUT",
-        body: JSON.stringify({ message, content: toBase64(text), branch: this.config.branch, ...(s ? { sha: s } : {}) }),
+        body: JSON.stringify({ message, content, branch: this.config.branch, ...(s ? { sha: s } : {}) }),
       });
     try {
       return (await send(sha)).content.sha;
