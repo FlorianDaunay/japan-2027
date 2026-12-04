@@ -7,8 +7,10 @@ import { LinksScreen } from "@/features/links/LinksScreen";
 import { TripScreen } from "@/features/trips/TripScreen";
 import { TripsScreen } from "@/features/trips/TripsScreen";
 import { MeScreen } from "@/features/profile/MeScreen";
+import { AccessGate } from "@/features/profile/AccessGate";
 import { Welcome } from "@/features/profile/Welcome";
-import { useData } from "@/store/data";
+import { isWebBuild } from "@/store/access";
+import { syncEnabled, useData } from "@/store/data";
 import { useMe } from "@/store/me";
 
 /** Pull on start, every time the app comes back to the foreground, and every 2 minutes. */
@@ -31,6 +33,7 @@ export function App() {
   const profileId = useMe((s) => s.profileId);
   const me = useData((s) => (profileId ? s.data.profiles[profileId] : undefined));
 
+  if (isWebBuild && !syncEnabled) return <AccessGate />;
   if (!me) return <Welcome />;
 
   return (

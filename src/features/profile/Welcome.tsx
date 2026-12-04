@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Avatar } from "@/avatars/Avatar";
 import { useT } from "@/i18n";
+import { isStandalone, isWebBuild } from "@/store/access";
 import { useData } from "@/store/data";
 import { useMe } from "@/store/me";
 import { ChevronLeftIcon, PlusIcon } from "@/ui/icons";
@@ -38,6 +39,7 @@ export function Welcome() {
         <>
           <h1 className="mt-8 text-3xl font-extrabold">{t("welcome.title")}</h1>
           <p className="mb-8 mt-2 text-text-secondary">{t("welcome.subtitle")}</p>
+          {isWebBuild && !isStandalone() && <p className="-mt-4 mb-6 rounded-tile bg-accent/10 px-3 py-2 text-sm text-text-secondary">📲 {t("install.hint")}</p>}
 
           <div className="grid grid-cols-2 gap-3">
             {profiles.map((p) => (

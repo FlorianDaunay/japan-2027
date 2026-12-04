@@ -1,0 +1,57 @@
+name: Web app (iPhone)
+
+# Builds the web app WITHOUT any token and publishes the built files to the public repo
+# `japan-2027-web` (GitHub Pages). This repo and its data stay private. iPhones get access
+# through a private `#acces=…` link (see README).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      WEB_REPO: ${{ github.repository_owner }}/japan-2027-web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Build (no token inside)
+        run: npm run build
+        env:
+          VITE_TARGET: web
+          VITE_GH_OWNER: ${{ github.repository_owner }}
+          VITE_GH_REPO: ${{ github.event.repository.name }}
+          VITE_GH_BRANCH: main
+          VITE_WEB_URL: https://${{ github.repository_owner }}.github.io/japan-2027-web/
+
+      # Belt and braces: refuse to publish if anything looking like a GitHub token got into the build.
+      - name: Check the build holds no token
+        run: |
+          if grep -rEq 'github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,}' dist; then
+            echo "A GitHub token was found in dist/: not publishing." >&2
+            exit 1
+          fi
+
+      - name: Publish to the public repo
+        env:
+          DEPLOY_TOKEN: ${{ secrets.WEB_DEPLOY_TOKEN }}
+        run: |
+          touch dist/.nojekyll
+          cd dist
+          git init -q -b main
+          git add -A
+          git -c user.name="japan-2027 deploy" -c user.email="deploy@users.noreply.github.com" commit -q -m "Web app ${{ github.ref_name }}"
+          # The public repo only ever holds the latest build: its history is replaced each time.
+          git push -q -f "https://x-access-token:${DEPLOY_TOKEN}@github.com/${WEB_REPO}.git" main

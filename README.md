@@ -41,6 +41,24 @@ Le token est intégré à l'APK : quelqu'un qui décompile l'APK peut le lire. I
 
 Télécharger l'APK sur le téléphone, l'ouvrir, autoriser « Installer des applis inconnues » pour le navigateur/gestionnaire de fichiers. Les mises à jour s'installent par-dessus.
 
+## iPhone : web app (sans App Store)
+
+L'app web est publiée par [`web.yml`](.github/workflows/web.yml) dans le repo **public** `japan-2027-web` (GitHub Pages), qui ne contient **que l'app compilée, sans token ni données**. Ce repo-ci reste privé. Le workflow refuse de publier si un token se retrouve dans le build.
+
+### Configuration unique
+1. Créer le repo public **`japan-2027-web`** (vide), puis *Settings → Pages* : *Deploy from a branch*, branche `main`, dossier `/ (root)`.
+2. Créer un token *fine-grained* **`japan-2027-web-deploy`** : uniquement `japan-2027-web`, **Contents : Read and write**. L'ajouter ici en secret **`WEB_DEPLOY_TOKEN`**.
+3. Créer un token *fine-grained* **`japan-2027-iphone`** : uniquement `japan-2027` (ce repo), **Contents : Read and write**. Il n'est stocké nulle part : il sert à fabriquer les liens d'accès.
+
+L'app web est publiée à chaque tag `v*` (ou *Actions → Web app (iPhone) → Run workflow*) sur `https://floriandaunay.github.io/japan-2027-web/`.
+
+### Donner l'accès à un ami
+Dans l'app : **Moi → Inviter un iPhone**, coller le token iPhone, *Copier le lien* et l'envoyer **en privé**. L'ami ouvre le lien dans Safari (la clé est mémorisée puis effacée de l'adresse), puis *Partager → Sur l'écran d'accueil*.
+
+Sans le lien, le site n'affiche qu'un écran « Accès réservé au groupe ». En cas de fuite : révoquer le token iPhone sur GitHub, en créer un autre, renvoyer des liens (les Android ne sont pas touchés).
+
+Limites : supprimer l'icône de l'écran d'accueil efface les documents gardés sur l'iPhone ; les PDF s'ouvrent via le menu de partage d'iOS.
+
 ## Note pour travailler sur le repo
 
 L'app commit dans `data/` sur `main` : faire `git pull --rebase` avant de pousser.

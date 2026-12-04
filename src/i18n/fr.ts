@@ -202,6 +202,17 @@ export const fr = {
   "doccat.identity": "Identité & assurance",
   "doccat.other": "Autre",
 
+  "access.title": "Accès réservé au groupe",
+  "access.body": "Ouvre le lien d'accès qu'on t'a envoyé en privé. Il ne sert qu'une fois : ensuite l'app se souvient de toi.",
+  "install.hint": "Pour l'avoir comme une app : bouton Partager, puis « Sur l'écran d'accueil ».",
+  "invite.title": "Inviter un iPhone",
+  "invite.body": "Colle le token réservé aux iPhone (fine-grained, ce repo, Contents en lecture/écriture). Le lien contient la clé : envoie-le en privé, une personne à la fois.",
+  "invite.token": "Token iPhone",
+  "invite.invalid": "Ça ne ressemble pas à un token GitHub.",
+  "invite.copy": "Copier le lien",
+  "invite.copied": "Lien copié !",
+  "invite.share": "Envoyer…",
+
   "common.cancel": "Annuler",
   "common.back": "Retour",
   "common.close": "Fermer",

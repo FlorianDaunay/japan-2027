@@ -52,7 +52,13 @@ export async function openExternally(place: Place, name: string, mime: string): 
     return;
   }
   const bytes = Uint8Array.from(atob(await readBase64(place, name)), (c) => c.charCodeAt(0));
-  window.open(URL.createObjectURL(new Blob([bytes], { type: mime })), "_blank");
+  // Web app (iPhone): the share sheet offers "Open in Books/Files…"; elsewhere, a new tab.
+  const file = new File([bytes], name, { type: mime });
+  if (navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file] }).catch(() => undefined);
+    return;
+  }
+  window.open(URL.createObjectURL(file), "_blank");
 }
 
 export function blobToBase64(blob: Blob): Promise<string> {

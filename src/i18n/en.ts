@@ -204,6 +204,17 @@ export const en: Messages = {
   "doccat.identity": "ID & insurance",
   "doccat.other": "Other",
 
+  "access.title": "Group members only",
+  "access.body": "Open the access link you were sent privately. You only need it once: the app remembers you afterwards.",
+  "install.hint": "To use it like an app: Share button, then \"Add to Home Screen\".",
+  "invite.title": "Invite an iPhone",
+  "invite.body": "Paste the iPhone-only token (fine-grained, this repo, Contents read/write). The link contains the key: send it privately, one person at a time.",
+  "invite.token": "iPhone token",
+  "invite.invalid": "This does not look like a GitHub token.",
+  "invite.copy": "Copy link",
+  "invite.copied": "Link copied!",
+  "invite.share": "Send…",
+
   "common.cancel": "Cancel",
   "common.back": "Back",
   "common.close": "Close",

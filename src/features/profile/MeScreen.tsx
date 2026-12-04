@@ -4,6 +4,7 @@ import { useT } from "@/i18n";
 import { useData } from "@/store/data";
 import { useMe } from "@/store/me";
 import { themes, themeToStyle, useActiveTheme, useThemeStore } from "@/themes";
+import { InviteSection } from "./InviteSection";
 import { LangSwitch } from "./LangSwitch";
 import { ProfileEditor } from "./ProfileEditor";
 import { SyncStatus } from "./SyncStatus";
@@ -66,6 +67,8 @@ export function MeScreen() {
           </div>
         </div>
       </section>
+
+      <InviteSection />
 
       <ThemePicker />
 

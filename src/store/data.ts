@@ -4,14 +4,15 @@ import { GitHubClient } from "@/core/github";
 import { pathFor } from "@/core/paths";
 import { Queue, emptySnapshot, pull, type Snapshot } from "@/core/sync";
 import type { Collection, EntityMap } from "@/core/types";
+import { accessToken } from "./access";
 
 const env = import.meta.env;
-const client = env.VITE_GH_TOKEN
+const client = accessToken
   ? new GitHubClient({
       owner: env.VITE_GH_OWNER ?? "FlorianDaunay",
       repo: env.VITE_GH_REPO ?? "japan-2027",
       branch: env.VITE_GH_BRANCH ?? "main",
-      token: env.VITE_GH_TOKEN,
+      token: accessToken,
     })
   : null;
 

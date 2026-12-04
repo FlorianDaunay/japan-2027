@@ -31,6 +31,7 @@ jobs:
           VITE_GH_REPO: ${{ github.event.repository.name }}
           VITE_GH_BRANCH: main
           VITE_GH_TOKEN: ${{ secrets.DATA_TOKEN }}
+          VITE_WEB_URL: https://${{ github.repository_owner }}.github.io/japan-2027-web/
 
       - run: npx cap sync android
 
