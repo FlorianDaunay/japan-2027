@@ -1,11 +1,16 @@
 {
   "createdAt": 1796400331967,
-  "updatedAt": 1796400339913,
+  "updatedAt": 1796400434025,
   "updatedBy": "4DnJCCk9ZlsP",
   "ownerId": "4DnJCCk9ZlsP",
   "name": "Kyoto",
   "notes": "",
   "color": "#E4572E",
   "id": "9gQq01cMI3yU",
-  "stops": []
+  "stops": [
+    {
+      "id": "pA8w2u5tNLbD",
+      "pointId": "i6KyUZrkwcec"
+    }
+  ]
 }
