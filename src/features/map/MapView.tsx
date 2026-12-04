@@ -1,0 +1,163 @@
+import maplibregl, { type Map as MlMap, type Marker } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { categoryOf, type Point } from "@/core/points";
+import type { Profile } from "@/core/types";
+import type { ThemeScheme } from "@/themes";
+
+const STYLES: Record<ThemeScheme, string> = {
+  light: "https://tiles.openfreemap.org/styles/positron",
+  dark: "https://tiles.openfreemap.org/styles/dark",
+};
+
+/** Where the map was left, so switching tabs does not reset it. */
+let lastView = { center: [137.6, 36.4] as [number, number], zoom: 4.6 };
+
+export interface MapHandle {
+  flyTo: (lat: number, lng: number, zoom?: number) => void;
+  center: () => { lat: number; lng: number };
+  showMe: (lat: number, lng: number) => void;
+}
+
+interface Props {
+  points: Point[];
+  profiles: Record<string, Profile>;
+  selectedId: string | null;
+  scheme: ThemeScheme;
+  onSelect: (id: string | null) => void;
+  onLongPress: (lat: number, lng: number) => void;
+}
+
+/** MapLibre positions the marker element with `transform`, so the pin itself lives one level down. */
+function pinElement(point: Point, color: string) {
+  const wrapper = document.createElement("div");
+  const pin = document.createElement("button");
+  pin.className = "map-pin";
+  pin.style.setProperty("--pin", color);
+  pin.setAttribute("aria-label", point.name);
+  pin.textContent = categoryOf(point.category).emoji;
+  wrapper.appendChild(pin);
+  return wrapper;
+}
+
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ points, profiles, selectedId, scheme, onSelect, onLongPress }, ref) {
+  const container = useRef<HTMLDivElement>(null);
+  const map = useRef<MlMap | null>(null);
+  const markers = useRef(new Map<string, { marker: Marker; key: string }>());
+  const me = useRef<Marker | null>(null);
+  const handlers = useRef({ onSelect, onLongPress });
+  handlers.current = { onSelect, onLongPress };
+
+  useImperativeHandle(ref, () => ({
+    // The point is shown in the upper part of the screen, so the bottom sheet does not hide it.
+    flyTo: (lat, lng, zoom = 15) =>
+      map.current?.flyTo({ center: [lng, lat], zoom: Math.max(zoom, map.current.getZoom()), offset: [0, -window.innerHeight * 0.22], essential: true }),
+    center: () => {
+      const c = map.current!.getCenter();
+      return { lat: c.lat, lng: c.lng };
+    },
+    showMe: (lat, lng) => {
+      if (!map.current) return;
+      if (!me.current) {
+        const el = document.createElement("div");
+        el.className = "map-me";
+        me.current = new maplibregl.Marker({ element: el });
+      }
+      me.current.setLngLat([lng, lat]).addTo(map.current);
+      map.current.flyTo({ center: [lng, lat], zoom: Math.max(14, map.current.getZoom()) });
+    },
+  }));
+
+  // Create the map once.
+  useEffect(() => {
+    const m = new maplibregl.Map({
+      container: container.current!,
+      style: STYLES[scheme],
+      center: lastView.center,
+      zoom: lastView.zoom,
+      attributionControl: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+    });
+    m.touchZoomRotate.disableRotation();
+    // Required credit, kept folded in the corner the floating buttons leave free.
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    m.once("load", () => container.current?.querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show"));
+    map.current = m;
+
+    m.on("moveend", () => {
+      const c = m.getCenter();
+      lastView = { center: [c.lng, c.lat], zoom: m.getZoom() };
+    });
+    m.on("click", () => handlers.current.onSelect(null));
+
+    // Long-press to drop a point (touch), right-click on desktop. Both can fire on Android: dedupe.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastPress = 0;
+    const press = (lat: number, lng: number) => {
+      if (Date.now() - lastPress < 800) return;
+      lastPress = Date.now();
+      handlers.current.onLongPress(lat, lng);
+    };
+    const cancel = () => clearTimeout(timer);
+    m.on("touchstart", (e) => {
+      cancel();
+      if (e.originalEvent.touches.length !== 1) return;
+      timer = setTimeout(() => press(e.lngLat.lat, e.lngLat.lng), 550);
+    });
+    m.on("touchend", cancel);
+    m.on("touchcancel", cancel);
+    m.on("movestart", cancel);
+    m.on("contextmenu", (e) => press(e.lngLat.lat, e.lngLat.lng));
+
+    return () => {
+      cancel();
+      m.remove();
+      map.current = null;
+      markers.current.clear();
+      me.current = null;
+    };
+  }, []);
+
+  // Light/dark basemap follows the theme.
+  const firstScheme = useRef(scheme);
+  useEffect(() => {
+    if (scheme === firstScheme.current) return;
+    firstScheme.current = scheme;
+    map.current?.setStyle(STYLES[scheme]);
+  }, [scheme]);
+
+  // Keep DOM markers in step with the points (only rebuild the ones that changed).
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const seen = new Set<string>();
+    for (const point of points) {
+      seen.add(point.id);
+      const color = profiles[point.ownerId]?.color ?? "#C8442D";
+      const key = `${point.lat},${point.lng},${point.category},${point.name},${color}`;
+      const existing = markers.current.get(point.id);
+      if (existing?.key === key) continue;
+      existing?.marker.remove();
+      const el = pinElement(point, color);
+      el.addEventListener("click", (event) => {
+        event.stopPropagation();
+        handlers.current.onSelect(point.id);
+      });
+      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([point.lng, point.lat]).addTo(m);
+      markers.current.set(point.id, { marker, key });
+    }
+    for (const [id, { marker }] of markers.current) {
+      if (!seen.has(id)) {
+        marker.remove();
+        markers.current.delete(id);
+      }
+    }
+  }, [points, profiles]);
+
+  useEffect(() => {
+    for (const [id, { marker }] of markers.current) marker.getElement().firstElementChild?.classList.toggle("is-selected", id === selectedId);
+  }, [selectedId, points]);
+
+  return <div ref={container} className="absolute inset-0" />;
+});

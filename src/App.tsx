@@ -2,11 +2,12 @@ import { useEffect } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Shell } from "@/features/shell/Shell";
 import { Placeholder } from "@/features/shell/Placeholder";
+import { MapScreen } from "@/features/map/MapScreen";
 import { MeScreen } from "@/features/profile/MeScreen";
 import { Welcome } from "@/features/profile/Welcome";
 import { useData } from "@/store/data";
 import { useMe } from "@/store/me";
-import { DocIcon, LinkIcon, MapIcon, RouteIcon } from "@/ui/icons";
+import { DocIcon, LinkIcon, RouteIcon } from "@/ui/icons";
 
 /** Pull on start, every time the app comes back to the foreground, and every 2 minutes. */
 function useAutoSync() {
@@ -34,7 +35,7 @@ export function App() {
     <HashRouter>
       <Routes>
         <Route element={<Shell />}>
-          <Route path="/map" element={<Placeholder titleKey="tab.map" icon={MapIcon} />} />
+          <Route path="/map" element={<MapScreen />} />
           <Route path="/trips" element={<Placeholder titleKey="tab.trips" icon={RouteIcon} />} />
           <Route path="/links" element={<Placeholder titleKey="tab.links" icon={LinkIcon} />} />
           <Route path="/docs" element={<Placeholder titleKey="tab.docs" icon={DocIcon} />} />

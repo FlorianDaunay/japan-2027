@@ -1,3 +1,5 @@
+import type { Point } from "./points";
+
 /** Every shared record lives in its own file: `data/<collection>/<id>.json`. */
 export const COLLECTIONS = ["profiles", "points", "itineraries", "links", "docs"] as const;
 export type Collection = (typeof COLLECTIONS)[number];
@@ -19,7 +21,7 @@ export interface Profile extends Entity {
 
 export interface EntityMap {
   profiles: Profile;
-  points: Entity;
+  points: Point;
   itineraries: Entity;
   links: Entity;
   docs: Entity;
