@@ -54,8 +54,8 @@ export function normalizeItinerary(raw: Partial<Itinerary> & { id: string }): It
   };
 }
 
-/** Moves the stop at `from` to `to` (both clamped), without touching the input. */
-export function moveStop(stops: Stop[], from: number, to: number): Stop[] {
+/** Moves the item at `from` to `to` (clamped), without touching the input. Used for stops and links. */
+export function moveStop<T>(stops: T[], from: number, to: number): T[] {
   const next = [...stops];
   const target = Math.max(0, Math.min(next.length - 1, to));
   if (from < 0 || from >= next.length || target === from) return stops;

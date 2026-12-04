@@ -3,13 +3,14 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Shell } from "@/features/shell/Shell";
 import { Placeholder } from "@/features/shell/Placeholder";
 import { MapScreen } from "@/features/map/MapScreen";
+import { LinksScreen } from "@/features/links/LinksScreen";
 import { TripScreen } from "@/features/trips/TripScreen";
 import { TripsScreen } from "@/features/trips/TripsScreen";
 import { MeScreen } from "@/features/profile/MeScreen";
 import { Welcome } from "@/features/profile/Welcome";
 import { useData } from "@/store/data";
 import { useMe } from "@/store/me";
-import { DocIcon, LinkIcon } from "@/ui/icons";
+import { DocIcon } from "@/ui/icons";
 
 /** Pull on start, every time the app comes back to the foreground, and every 2 minutes. */
 function useAutoSync() {
@@ -40,7 +41,7 @@ export function App() {
           <Route path="/map" element={<MapScreen />} />
           <Route path="/trips" element={<TripsScreen />} />
           <Route path="/trips/:id" element={<TripScreen />} />
-          <Route path="/links" element={<Placeholder titleKey="tab.links" icon={LinkIcon} />} />
+          <Route path="/links" element={<LinksScreen />} />
           <Route path="/docs" element={<Placeholder titleKey="tab.docs" icon={DocIcon} />} />
           <Route path="/me" element={<MeScreen />} />
           <Route path="*" element={<Navigate to="/map" replace />} />
