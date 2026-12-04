@@ -1,11 +1,11 @@
 {
-  "id": "9gQq01cMI3yU",
-  "name": "",
+  "createdAt": 1796400331967,
+  "updatedAt": 1796400339913,
+  "updatedBy": "4DnJCCk9ZlsP",
+  "ownerId": "4DnJCCk9ZlsP",
+  "name": "Kyoto",
   "notes": "",
   "color": "#E4572E",
-  "ownerId": "4DnJCCk9ZlsP",
-  "stops": [],
-  "createdAt": 1796400331967,
-  "updatedAt": 1796400331967,
-  "updatedBy": "4DnJCCk9ZlsP"
+  "id": "9gQq01cMI3yU",
+  "stops": []
 }
