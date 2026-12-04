@@ -1,0 +1,13 @@
+.work/
+.claude/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+android/app/build/
+android/.gradle/
+android/local.properties
+*.apk
+tsconfig.tsbuildinfo

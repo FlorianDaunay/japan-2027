@@ -1,0 +1,30 @@
+/** Every shared record lives in its own file: `data/<collection>/<id>.json`. */
+export const COLLECTIONS = ["profiles", "points", "itineraries", "links", "docs"] as const;
+export type Collection = (typeof COLLECTIONS)[number];
+
+export interface Entity {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Profile id of the last writer. */
+  updatedBy: string;
+}
+
+export interface Profile extends Entity {
+  name: string;
+  /** Preset animal id (see `src/avatars`). A photo, if any, stays on its owner's phone. */
+  avatar: string;
+  color: string;
+}
+
+export interface EntityMap {
+  profiles: Profile;
+  points: Entity;
+  itineraries: Entity;
+  links: Entity;
+  docs: Entity;
+}
+
+export type Store = { [C in Collection]: Record<string, EntityMap[C]> };
+
+export const emptyStore = (): Store => ({ profiles: {}, points: {}, itineraries: {}, links: {}, docs: {} });

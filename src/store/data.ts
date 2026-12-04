@@ -1,0 +1,105 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { GitHubClient } from "@/core/github";
+import { pathFor } from "@/core/paths";
+import { Queue, emptySnapshot, pull, type Snapshot } from "@/core/sync";
+import type { Collection, EntityMap } from "@/core/types";
+
+const env = import.meta.env;
+const client = env.VITE_GH_TOKEN
+  ? new GitHubClient({
+      owner: env.VITE_GH_OWNER ?? "FlorianDaunay",
+      repo: env.VITE_GH_REPO ?? "japan-2027",
+      branch: env.VITE_GH_BRANCH ?? "main",
+      token: env.VITE_GH_TOKEN,
+    })
+  : null;
+
+export const syncEnabled = client !== null;
+
+const writes = new Queue();
+
+type Status = "idle" | "syncing" | "error";
+
+interface DataState extends Snapshot {
+  status: Status;
+  lastSync: number | null;
+  sync: () => Promise<void>;
+  /** Saves locally right away, then pushes to GitHub in the background. */
+  save: <C extends Collection>(collection: C, entity: EntityMap[C], author: string) => Promise<void>;
+  remove: (collection: Collection, id: string, author: string) => Promise<void>;
+}
+
+export const useData = create<DataState>()(
+  persist(
+    (set, get) => ({
+      ...emptySnapshot(),
+      status: "idle",
+      lastSync: null,
+
+      sync: async () => {
+        if (!client || get().status === "syncing") return;
+        set({ status: "syncing" });
+        const startedAt = Date.now();
+        try {
+          const next = await writes.run(() => pull(client, { data: get().data, shas: get().shas }));
+          // Records edited on this phone while the pull was in flight win over what it brought back.
+          const data = structuredClone(next.data);
+          for (const collection of Object.keys(data) as Collection[]) {
+            for (const [id, local] of Object.entries(get().data[collection])) {
+              if (local.updatedAt >= startedAt) (data[collection] as Record<string, unknown>)[id] = local;
+            }
+          }
+          set({ data, shas: next.shas, status: "idle", lastSync: Date.now() });
+        } catch {
+          set({ status: "error" });
+        }
+      },
+
+      save: async (collection, entity, author) => {
+        const record = { ...entity, updatedAt: Date.now(), updatedBy: author };
+        set((s) => ({ data: { ...s.data, [collection]: { ...s.data[collection], [entity.id]: record } } }));
+        if (!client) return;
+        const path = pathFor(collection, entity.id);
+        try {
+          const sha = await writes.run(() =>
+            client.put(path, JSON.stringify(record, null, 2) + "\n", `${collection}: ${author} saves ${entity.id}`, get().shas[path])
+          );
+          set((s) => ({ shas: { ...s.shas, [path]: sha } }));
+        } catch {
+          set({ status: "error" });
+        }
+      },
+
+      remove: async (collection, id, author) => {
+        set((s) => {
+          const items = { ...s.data[collection] };
+          delete items[id];
+          return { data: { ...s.data, [collection]: items } };
+        });
+        if (!client) return;
+        const path = pathFor(collection, id);
+        try {
+          await writes.run(() => client.remove(path, `${collection}: ${author} deletes ${id}`, get().shas[path]));
+          set((s) => {
+            const shas = { ...s.shas };
+            delete shas[path];
+            return { shas };
+          });
+        } catch {
+          set({ status: "error" });
+        }
+      },
+    }),
+    {
+      name: "japan2027-data",
+      version: 1,
+      partialize: ({ data, shas, lastSync }) => ({ data, shas, lastSync }),
+      // Collections added in later versions must exist even in an old cache.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<DataState>;
+        return { ...current, ...p, data: { ...emptySnapshot().data, ...p.data } };
+      },
+    }
+  )
+);
