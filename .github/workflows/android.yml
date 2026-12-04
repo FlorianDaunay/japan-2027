@@ -40,15 +40,31 @@ jobs:
           java-version: 17
           cache: gradle
 
+      # Pasted secrets often pick up spaces or line breaks: strip them, show the fingerprint (to
+      # compare with `sha256sum release.p12` locally) and convert to JKS, which keytool validates.
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "release.p12 sha256: $(sha256sum "$RUNNER_TEMP/release.p12" | cut -c1-64)"
+          PASS=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \r\n\t')
+          echo "::add-mask::$PASS"
+          keytool -importkeystore -noprompt \
+            -srckeystore "$RUNNER_TEMP/release.p12" -srcstoretype PKCS12 -srcstorepass "$PASS" \
+            -destkeystore "$RUNNER_TEMP/release.jks" -deststoretype JKS -deststorepass "$PASS" -destkeypass "$PASS" \
+            -alias japan2027
+          echo "ANDROID_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+
       - name: Build signed APK
         working-directory: android
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.p12"
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.p12
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_TYPE: jks
           APP_VERSION_CODE: ${{ github.run_number }}
           APP_VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.run_number) }}
 

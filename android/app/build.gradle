@@ -23,7 +23,7 @@ android {
         release {
             if (keystorePath) {
                 storeFile file(keystorePath)
-                storeType "pkcs12"
+                storeType System.getenv("ANDROID_KEYSTORE_TYPE") ?: "pkcs12"
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias "japan2027"
                 keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
