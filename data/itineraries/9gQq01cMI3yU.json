@@ -1,6 +1,6 @@
 {
   "createdAt": 1796400331967,
-  "updatedAt": 1796400434025,
+  "updatedAt": 1796400460670,
   "updatedBy": "4DnJCCk9ZlsP",
   "ownerId": "4DnJCCk9ZlsP",
   "name": "Kyoto",
@@ -10,7 +10,8 @@
   "stops": [
     {
       "id": "pA8w2u5tNLbD",
-      "pointId": "i6KyUZrkwcec"
+      "pointId": "i6KyUZrkwcec",
+      "date": "2027-02-22"
     }
   ]
 }
