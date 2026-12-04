@@ -1,3 +1,4 @@
+import type { Itinerary } from "./itineraries";
 import type { Point } from "./points";
 
 /** Every shared record lives in its own file: `data/<collection>/<id>.json`. */
@@ -22,7 +23,7 @@ export interface Profile extends Entity {
 export interface EntityMap {
   profiles: Profile;
   points: Point;
-  itineraries: Entity;
+  itineraries: Itinerary;
   links: Entity;
   docs: Entity;
 }

@@ -101,3 +101,18 @@ export const DirectionsIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M9 14v-2a2 2 0 0 1 2-2h4M13 8l2 2-2 2" />
   </Icon>
 );
+export const ChevronUpIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="m6 15 6-6 6 6" />
+  </Icon>
+);
+export const ChevronDownIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="m6 9 6 6 6-6" />
+  </Icon>
+);
+export const SortIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M7 4v16M3 16l4 4 4-4M14 6h7M14 12h5M14 18h3" />
+  </Icon>
+);

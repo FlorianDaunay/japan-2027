@@ -18,6 +18,9 @@ const client = env.VITE_GH_TOKEN
 export const syncEnabled = client !== null;
 
 const writes = new Queue();
+/** Per file: the newest content to push, and the queued write that will push it. */
+const latest = new Map<string, { text: string; message: string }>();
+const waiting = new Map<string, Promise<void>>();
 
 type Status = "idle" | "syncing" | "error";
 
@@ -61,14 +64,22 @@ export const useData = create<DataState>()(
         set((s) => ({ data: { ...s.data, [collection]: { ...s.data[collection], [entity.id]: record } } }));
         if (!client) return;
         const path = pathFor(collection, entity.id);
-        try {
-          const sha = await writes.run(() =>
-            client.put(path, JSON.stringify(record, null, 2) + "\n", `${collection}: ${author} saves ${entity.id}`, get().shas[path])
-          );
-          set((s) => ({ shas: { ...s.shas, [path]: sha } }));
-        } catch {
-          set({ status: "error" });
-        }
+        // Rapid edits of one file (reordering stops…) become one commit: a write still waiting in
+        // the queue just picks up the latest version when its turn comes.
+        latest.set(path, { text: JSON.stringify(record, null, 2) + "\n", message: `${collection}: ${author} saves ${entity.id}` });
+        const queued = waiting.get(path);
+        if (queued) return queued;
+        const job = writes
+          .run(async () => {
+            waiting.delete(path);
+            const { text, message } = latest.get(path)!;
+            latest.delete(path);
+            const sha = await client.put(path, text, message, get().shas[path]);
+            set((s) => ({ shas: { ...s.shas, [path]: sha } }));
+          })
+          .catch(() => set({ status: "error" }));
+        waiting.set(path, job);
+        return job;
       },
 
       remove: async (collection, id, author) => {

@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Avatar } from "@/avatars/Avatar";
 import { newId } from "@/core/paths";
 import { normalizePoint, type PlaceResult, type Point } from "@/core/points";
@@ -6,8 +7,9 @@ import { useLang, useT } from "@/i18n";
 import { useData } from "@/store/data";
 import { useMe } from "@/store/me";
 import { useActiveTheme } from "@/themes";
-import { LocateIcon, PlusIcon } from "@/ui/icons";
-import { MapView, type MapHandle } from "./MapView";
+import { CloseIcon, LocateIcon, PlusIcon } from "@/ui/icons";
+import { newItinerary, newStop, useItineraries } from "@/features/trips/useItineraries";
+import { MapView, type MapHandle, type TripLine } from "./MapView";
 import { PointSheet } from "./PointSheet";
 import { SearchBar } from "./SearchBar";
 import { usePoints } from "./usePoints";
@@ -28,7 +30,37 @@ export function MapScreen() {
   const [placing, setPlacing] = useState(false);
   const [ownerFilter, setOwnerFilter] = useState<string | null>(null);
 
-  const visible = ownerFilter ? points.filter((p) => p.ownerId === ownerFilter) : points;
+  // Itineraries: all drawn faintly; `?trip=<id>` focuses one (only its places, numbered, framed).
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const trips = useItineraries();
+  const focusTrip = trips.find((it) => it.id === params.get("trip")) ?? null;
+  const pointById = useMemo(() => new Map(points.map((p) => [p.id, p])), [points]);
+  const tripLines = useMemo<TripLine[]>(
+    () =>
+      trips.map((it) => ({
+        id: it.id,
+        color: it.color,
+        coords: it.stops.flatMap((s) => {
+          const p = pointById.get(s.pointId);
+          return p ? [[p.lng, p.lat] as [number, number]] : [];
+        }),
+      })),
+    [trips, pointById]
+  );
+  const stopNumbers = useMemo(() => {
+    const numbers = new Map<string, string>();
+    focusTrip?.stops.forEach((s, i) => numbers.set(s.pointId, numbers.has(s.pointId) ? `${numbers.get(s.pointId)}·${i + 1}` : String(i + 1)));
+    return numbers;
+  }, [focusTrip]);
+  const focusCoords = tripLines.find((l) => l.id === focusTrip?.id)?.coords;
+  useEffect(() => {
+    if (focusCoords?.length) map.current?.fitTo(focusCoords);
+    // Frame once when the focused itinerary changes, not on every data refresh.
+  }, [focusTrip?.id]);
+
+  const byOwner = ownerFilter ? points.filter((p) => p.ownerId === ownerFilter) : points;
+  const visible = focusTrip ? points.filter((p) => stopNumbers.has(p.id)) : byOwner;
   const selected = draft ?? points.find((p) => p.id === selectedId) ?? null;
   const people = Object.values(profiles).filter((p) => points.some((pt) => pt.ownerId === p.id));
 
@@ -58,6 +90,9 @@ export function MapScreen() {
         selectedId={selected?.id ?? null}
         scheme={scheme}
         lang={lang}
+        trips={tripLines}
+        focusTripId={focusTrip?.id ?? null}
+        stopNumbers={stopNumbers}
         onSelect={(id) => {
           if (draft || placing) return;
           setSelectedId(id);
@@ -70,7 +105,21 @@ export function MapScreen() {
       {/* Top: search + people filter */}
       <div className="pointer-events-none pt-safe absolute inset-x-0 top-0 z-20 space-y-2 px-3">
         <SearchBar near={() => map.current?.center()} onPick={pickPlace} />
-        {people.length > 1 && !draft && (
+        {focusTrip && !draft && (
+          <div className="pointer-events-auto flex">
+            <div className="surface flex min-w-0 items-center gap-2 rounded-pill py-1.5 pl-3 pr-1.5 shadow-card">
+              <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: focusTrip.color }} />
+              <button className="min-w-0 truncate text-sm font-bold" onClick={() => navigate(`/trips/${focusTrip.id}`)}>
+                {focusTrip.name || t("trips.new")}
+              </button>
+              <button className="flex shrink-0 items-center gap-1 rounded-pill bg-surface-hover px-2.5 py-1 text-xs font-semibold text-text-secondary" onClick={() => setParams({})}>
+                <CloseIcon width={14} height={14} />
+                {t("map.showAll")}
+              </button>
+            </div>
+          </div>
+        )}
+        {people.length > 1 && !draft && !focusTrip && (
           <div className="pointer-events-auto -mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
             <button
               onClick={() => setOwnerFilter(null)}
@@ -136,6 +185,14 @@ export function MapScreen() {
             point={selected}
             isNew={!!draft}
             owner={profiles[selected.ownerId]}
+            trips={trips}
+            onAddToTrip={(tripId) => {
+              const trip = tripId ? trips.find((it) => it.id === tripId) : newItinerary(profileId!, trips.length);
+              if (!trip) return undefined;
+              save("itineraries", { ...trip, stops: [...trip.stops, newStop(selected.id)] }, profileId!);
+              if (!tripId) navigate(`/trips/${trip.id}?edit=1`);
+              return trip;
+            }}
             onSave={(p) => {
               save("points", p, profileId!);
               setDraft(null);

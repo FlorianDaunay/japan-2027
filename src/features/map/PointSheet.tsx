@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Itinerary } from "@/core/itineraries";
 import { Avatar } from "@/avatars/Avatar";
 import { CATEGORIES, DEFAULT_PROPS, categoryOf, googleDirectionsUrl, googleMapsUrl, isDefaultProp, type Point, type PointProp } from "@/core/points";
 import type { Profile } from "@/core/types";
@@ -10,13 +11,16 @@ interface Props {
   point: Point;
   isNew: boolean;
   owner?: Profile;
+  trips: Itinerary[];
+  /** Appends the point to an itinerary (or to a new one when `tripId` is null). */
+  onAddToTrip: (tripId: string | null) => Itinerary | undefined;
   onSave: (point: Point) => void;
   onDelete: (point: Point) => void;
   onClose: () => void;
 }
 
 /** Bottom sheet over the map: shows a point, or edits it (always edits a new one). */
-export function PointSheet({ point, isNew, owner, onSave, onDelete, onClose }: Props) {
+export function PointSheet({ point, isNew, owner, trips, onAddToTrip, onSave, onDelete, onClose }: Props) {
   const [editing, setEditing] = useState(isNew);
   return (
     <div className="pointer-events-auto card max-h-[72vh] overflow-y-auto rounded-b-none p-5 pb-6 shadow-overlay">
@@ -32,7 +36,7 @@ export function PointSheet({ point, isNew, owner, onSave, onDelete, onClose }: P
           onCancel={() => (isNew ? onClose() : setEditing(false))}
         />
       ) : (
-        <PointDetails point={point} owner={owner} onEdit={() => setEditing(true)} onDelete={() => onDelete(point)} onClose={onClose} />
+        <PointDetails point={point} owner={owner} trips={trips} onAddToTrip={onAddToTrip} onEdit={() => setEditing(true)} onDelete={() => onDelete(point)} onClose={onClose} />
       )}
     </div>
   );
@@ -56,8 +60,21 @@ function PropValue({ prop }: { prop: PointProp }) {
   return <span className="whitespace-pre-wrap">{prop.value}</span>;
 }
 
-function PointDetails({ point, owner, onEdit, onDelete, onClose }: { point: Point; owner?: Profile; onEdit: () => void; onDelete: () => void; onClose: () => void }) {
+interface DetailsProps {
+  point: Point;
+  owner?: Profile;
+  trips: Itinerary[];
+  onAddToTrip: Props["onAddToTrip"];
+  onEdit: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+}
+
+function PointDetails({ point, owner, trips, onAddToTrip, onEdit, onDelete, onClose }: DetailsProps) {
   const t = useT();
+  const [choosing, setChoosing] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  const inTrips = trips.filter((it) => it.stops.some((s) => s.pointId === point.id));
   const photo = useMe((s) => (owner ? s.photos[owner.id] : undefined));
   const category = categoryOf(point.category);
 
@@ -89,6 +106,39 @@ function PointDetails({ point, owner, onEdit, onDelete, onClose }: { point: Poin
         <button onClick={onEdit} className="btn-ghost px-3" aria-label={t("point.edit")}>
           <PencilIcon width={18} height={18} />
         </button>
+      </div>
+
+      <div>
+        {inTrips.length > 0 && (
+          <p className="mb-2 text-xs text-text-muted">{t("point.inTrips", { names: inTrips.map((it) => it.name || t("trips.new")).join(", ") })}</p>
+        )}
+        {added ? (
+          <p className="rounded-tile bg-success/10 px-3 py-2 text-sm font-semibold text-success">{t("point.added", { name: added })}</p>
+        ) : choosing ? (
+          <div className="flex flex-wrap gap-2">
+            {trips.map((it) => (
+              <button
+                key={it.id}
+                onClick={() => {
+                  onAddToTrip(it.id);
+                  setAdded(it.name || t("trips.new"));
+                }}
+                className="flex items-center gap-1.5 rounded-pill border border-border px-3 py-1.5 text-sm font-semibold"
+              >
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: it.color }} />
+                {it.name || t("trips.new")}
+              </button>
+            ))}
+            <button onClick={() => onAddToTrip(null)} className="rounded-pill border border-dashed border-border px-3 py-1.5 text-sm font-semibold text-accent">
+              + {t("trips.new")}
+            </button>
+          </div>
+        ) : (
+          <button onClick={() => setChoosing(true)} className="btn-ghost w-full text-sm">
+            <PlusIcon width={16} height={16} />
+            {t("point.addToTrip")}
+          </button>
+        )}
       </div>
 
       {point.notes && <p className="whitespace-pre-wrap rounded-tile bg-surface-hover p-3 text-[15px]">{point.notes}</p>}
