@@ -52,6 +52,7 @@ export const en: Messages = {
 
   "point.new": "New point",
   "point.name": "Name",
+  "point.localName": "Name in Japanese (optional)",
   "point.category": "Category",
   "point.notes": "Notes",
   "point.notesPlaceholder": "What to know, what we want to do there…",

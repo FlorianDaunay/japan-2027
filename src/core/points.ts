@@ -37,6 +37,8 @@ export interface Point extends Entity {
   notes: string;
   props: PointProp[];
   address?: string;
+  /** Name in Japanese script, shown under the main one (handy to match signs on site). */
+  localName?: string;
   /** Profile that created it. */
   ownerId: string;
 }
@@ -72,11 +74,18 @@ export const googleDirectionsUrl = (point: Pick<Point, "lat" | "lng">) =>
 /** A place found by the search, ready to become a point. */
 export interface PlaceResult {
   name: string;
+  localName?: string;
   lat: number;
   lng: number;
   address: string;
   category: CategoryId;
+  /** OSM identity, to match the same place across languages. */
+  ref: string;
 }
+
+const JAPANESE = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ]/g;
+/** Share of a text written in Japanese script (0 = fully readable for us). */
+export const japaneseShare = (text = "") => (text ? (text.match(JAPANESE)?.length ?? 0) / text.length : 0);
 
 interface PhotonFeature {
   geometry: { coordinates: [number, number] };
@@ -111,18 +120,44 @@ export function parsePhoton(json: { features?: PhotonFeature[] }): PlaceResult[]
       lat: geometry.coordinates[1],
       address: [...new Set(address)].join(", "),
       category: guessCategory(p.osm_key, p.osm_value),
+      ref: `${p.osm_type}${p.osm_id}`,
     };
   });
 }
 
-/** Photon (OpenStreetMap) search, biased to Japan. Free, no key. */
+/**
+ * The same results asked in several languages (preferred first, local names last): keeps the
+ * order of the first list and, per place, the least Japanese name and address; a Japanese name
+ * becomes the secondary `localName`.
+ */
+export function mergeLanguages(lists: PlaceResult[][]): PlaceResult[] {
+  const [first = [], ...others] = lists;
+  const byRef = others.map((list) => new Map(list.map((r) => [r.ref, r])));
+  return first.map((place) => {
+    const variants = [place, ...byRef.map((m) => m.get(place.ref)).filter((v): v is PlaceResult => !!v)];
+    const least = (pick: (v: PlaceResult) => string) =>
+      variants.map(pick).reduce((best, text) => (japaneseShare(text) < japaneseShare(best) ? text : best));
+    const name = least((v) => v.name);
+    const local = variants.map((v) => v.name).find((n) => japaneseShare(n) > 0 && n !== name);
+    const { ref, lat, lng, category } = place;
+    return { ref, lat, lng, category, name, address: least((v) => v.address), ...(local ? { localName: local } : {}) };
+  });
+}
+
+/** Photon (OpenStreetMap) search, biased to Japan, asked in the UI language, English and local names. Free, no key. */
 export async function searchPlaces(query: string, lang: string, near?: { lat: number; lng: number }, signal?: AbortSignal) {
-  const params = new URLSearchParams({ q: query, limit: "8", lang: lang === "fr" ? "fr" : "en", bbox: "122,24,154,46" });
-  if (near) {
-    params.set("lat", String(near.lat));
-    params.set("lon", String(near.lng));
-  }
-  const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal });
-  if (!response.ok) throw new Error(`photon ${response.status}`);
-  return parsePhoton(await response.json());
+  const langs = [...new Set([lang === "fr" ? "fr" : "en", "en", "default"])];
+  const lists = await Promise.all(
+    langs.map(async (l) => {
+      const params = new URLSearchParams({ q: query, limit: "8", lang: l, bbox: "122,24,154,46" });
+      if (near) {
+        params.set("lat", String(near.lat));
+        params.set("lon", String(near.lng));
+      }
+      const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal });
+      if (!response.ok) throw new Error(`photon ${response.status}`);
+      return parsePhoton(await response.json());
+    })
+  );
+  return mergeLanguages(lists);
 }

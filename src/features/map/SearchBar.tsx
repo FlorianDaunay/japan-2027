@@ -80,6 +80,7 @@ export function SearchBar({ near, onPick }: Props) {
               <span className="text-xl">{categoryOf(place.category).emoji}</span>
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{place.name}</span>
+                {place.localName && <span className="block truncate text-xs text-text-secondary">{place.localName}</span>}
                 <span className="block truncate text-xs text-text-muted">{place.address}</span>
               </span>
             </button>

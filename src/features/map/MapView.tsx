@@ -3,12 +3,34 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { categoryOf, type Point } from "@/core/points";
 import type { Profile } from "@/core/types";
+import type { Lang } from "@/i18n";
 import type { ThemeScheme } from "@/themes";
 
 const STYLES: Record<ThemeScheme, string> = {
   light: "https://tiles.openfreemap.org/styles/positron",
   dark: "https://tiles.openfreemap.org/styles/dark",
 };
+
+/**
+ * Labels in the app language first (then English, then romaji), with the Japanese name smaller
+ * underneath. Labels that exist only in Japanese (many small streets) are hidden: we cannot read them.
+ */
+function localizeLabels(m: MlMap, lang: Lang) {
+  const readable = ["coalesce", ["get", `name:${lang}`], ["get", "name:en"], ["get", "name:latin"]];
+  const label = [
+    "case",
+    ["!", ["any", ["has", `name:${lang}`], ["has", "name:en"], ["has", "name:latin"]]],
+    "",
+    ["all", ["has", "name:nonlatin"], ["!=", readable, ["get", "name:nonlatin"]]],
+    ["format", readable, {}, "\n", {}, ["get", "name:nonlatin"], { "font-scale": 0.8 }],
+    readable,
+  ];
+  for (const layer of m.getStyle().layers) {
+    if (layer.type !== "symbol") continue;
+    const field = JSON.stringify(m.getLayoutProperty(layer.id, "text-field") ?? "");
+    if (field.includes("name")) m.setLayoutProperty(layer.id, "text-field", label as never);
+  }
+}
 
 /** Where the map was left, so switching tabs does not reset it. */
 let lastView = { center: [137.6, 36.4] as [number, number], zoom: 4.6 };
@@ -24,6 +46,7 @@ interface Props {
   profiles: Record<string, Profile>;
   selectedId: string | null;
   scheme: ThemeScheme;
+  lang: Lang;
   onSelect: (id: string | null) => void;
   onLongPress: (lat: number, lng: number) => void;
 }
@@ -40,12 +63,14 @@ function pinElement(point: Point, color: string) {
   return wrapper;
 }
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ points, profiles, selectedId, scheme, onSelect, onLongPress }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ points, profiles, selectedId, scheme, lang, onSelect, onLongPress }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const markers = useRef(new Map<string, { marker: Marker; key: string }>());
   const me = useRef<Marker | null>(null);
   const handlers = useRef({ onSelect, onLongPress });
+  const langRef = useRef(lang);
+  langRef.current = lang;
   handlers.current = { onSelect, onLongPress };
 
   useImperativeHandle(ref, () => ({
@@ -82,6 +107,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ points, p
     m.touchZoomRotate.disableRotation();
     // Required credit, kept folded in the corner the floating buttons leave free.
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    m.on("style.load", () => localizeLabels(m, langRef.current));
     m.once("load", () => container.current?.querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show"));
     map.current = m;
 
@@ -126,6 +152,10 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ points, p
     firstScheme.current = scheme;
     map.current?.setStyle(STYLES[scheme]);
   }, [scheme]);
+
+  useEffect(() => {
+    if (map.current?.isStyleLoaded()) localizeLabels(map.current, lang);
+  }, [lang]);
 
   // Keep DOM markers in step with the points (only rebuild the ones that changed).
   useEffect(() => {

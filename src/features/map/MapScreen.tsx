@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Avatar } from "@/avatars/Avatar";
 import { newId } from "@/core/paths";
 import { normalizePoint, type PlaceResult, type Point } from "@/core/points";
-import { useT } from "@/i18n";
+import { useLang, useT } from "@/i18n";
 import { useData } from "@/store/data";
 import { useMe } from "@/store/me";
 import { useActiveTheme } from "@/themes";
@@ -15,6 +15,7 @@ import { usePoints } from "./usePoints";
 export function MapScreen() {
   const t = useT();
   const scheme = useActiveTheme().scheme;
+  const lang = useLang((s) => s.lang);
   const map = useRef<MapHandle>(null);
   const points = usePoints();
   const profiles = useData((s) => s.data.profiles);
@@ -39,7 +40,7 @@ export function MapScreen() {
     map.current?.flyTo(fields.lat, fields.lng, 15);
   };
 
-  const pickPlace = (place: PlaceResult) => startDraft(place);
+  const pickPlace = ({ ref: _ref, ...place }: PlaceResult) => startDraft(place);
 
   const locate = () =>
     navigator.geolocation?.getCurrentPosition(
@@ -56,6 +57,7 @@ export function MapScreen() {
         profiles={profiles}
         selectedId={selected?.id ?? null}
         scheme={scheme}
+        lang={lang}
         onSelect={(id) => {
           if (draft || placing) return;
           setSelectedId(id);
@@ -66,7 +68,7 @@ export function MapScreen() {
       />
 
       {/* Top: search + people filter */}
-      <div className="pointer-events-none pt-safe absolute inset-x-0 top-0 z-10 space-y-2 px-3">
+      <div className="pointer-events-none pt-safe absolute inset-x-0 top-0 z-20 space-y-2 px-3">
         <SearchBar near={() => map.current?.center()} onPick={pickPlace} />
         {people.length > 1 && !draft && (
           <div className="pointer-events-auto -mx-3 flex gap-2 overflow-x-auto px-3 pb-1">

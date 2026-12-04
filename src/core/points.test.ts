@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleMapsUrl, guessCategory, normalizePoint, parsePhoton } from "./points";
+import { googleMapsUrl, guessCategory, japaneseShare, mergeLanguages, normalizePoint, parsePhoton, type PlaceResult } from "./points";
 
 describe("normalizePoint", () => {
   it("fills defaults and drops empty properties", () => {
@@ -54,6 +54,42 @@ describe("parsePhoton", () => {
       lng: 135.7797,
       address: "Fushimi Ward, Kyoto, Kyoto Prefecture, Japan",
       category: "temple",
+      ref: "undefinedundefined",
     });
+  });
+});
+
+describe("mergeLanguages", () => {
+  const place = (name: string, address: string): PlaceResult => ({ ref: "W1", name, address, lat: 34.66, lng: 135.43, category: "hotel" });
+
+  it("measures Japanese script", () => {
+    expect(japaneseShare("Osaka")).toBe(0);
+    expect(japaneseShare("大阪")).toBe(1);
+    expect(japaneseShare("此花区, Osaka")).toBeGreaterThan(0);
+  });
+
+  it("prefers a readable name and keeps the Japanese one as secondary", () => {
+    const fr = [place("ザ パーク フロント ホテル", "此花区, Osaka, Japon")];
+    const en = [place("The Park Front Hotel", "Konohana Ward, Osaka, Japan")];
+    const local = [place("ザ パーク フロント ホテル", "此花区, 大阪市, 日本")];
+    expect(mergeLanguages([fr, en, local])[0]).toMatchObject({
+      name: "The Park Front Hotel",
+      localName: "ザ パーク フロント ホテル",
+      address: "Konohana Ward, Osaka, Japan",
+    });
+  });
+
+  it("keeps the UI language when it is already readable", () => {
+    const fr = [place("Château d'Osaka", "Chūō, Osaka, Japon")];
+    const en = [place("Osaka Castle", "Chuo Ward, Osaka, Japan")];
+    const local = [place("大阪城", "中央区, 大阪市, 日本")];
+    expect(mergeLanguages([fr, en, local])[0]).toMatchObject({ name: "Château d'Osaka", localName: "大阪城", address: "Chūō, Osaka, Japon" });
+  });
+
+  it("keeps Japanese when nothing else exists", () => {
+    const only = [place("桜島北公園", "此花区")];
+    const merged = mergeLanguages([only, only, only])[0];
+    expect(merged.name).toBe("桜島北公園");
+    expect(merged.localName).toBeUndefined();
   });
 });

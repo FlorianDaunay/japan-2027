@@ -50,6 +50,7 @@ export const fr = {
 
   "point.new": "Nouveau point",
   "point.name": "Nom",
+  "point.localName": "Nom en japonais (facultatif)",
   "point.category": "Catégorie",
   "point.notes": "Notes",
   "point.notesPlaceholder": "Ce qu'il faut savoir, ce qu'on veut y faire…",

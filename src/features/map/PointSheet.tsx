@@ -67,6 +67,7 @@ function PointDetails({ point, owner, onEdit, onDelete, onClose }: { point: Poin
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-tile bg-accent/10 text-2xl">{category.emoji}</div>
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-extrabold leading-tight">{point.name}</h2>
+          {point.localName && <p className="text-sm text-text-secondary">{point.localName}</p>}
           <p className="text-sm text-text-muted">{t(`cat.${category.id}` as MessageKey)}</p>
         </div>
         <button onClick={onClose} className="-mr-2 -mt-1 p-2 text-text-muted" aria-label={t("common.cancel")}>
@@ -150,6 +151,13 @@ function PointForm({ point, isNew, onSave, onCancel }: { point: Point; isNew: bo
           {t("point.name")}
         </label>
         <input id="point-name" className="input" value={draft.name} onChange={(e) => set({ name: e.target.value })} autoFocus={isNew && !draft.name} />
+        <input
+          className="input mt-2 py-2 text-sm"
+          value={draft.localName ?? ""}
+          placeholder={t("point.localName")}
+          onChange={(e) => set({ localName: e.target.value || undefined })}
+          aria-label={t("point.localName")}
+        />
       </div>
 
       <div>
