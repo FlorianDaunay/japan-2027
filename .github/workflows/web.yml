@@ -1,8 +1,8 @@
 name: Web app (iPhone)
 
-# Builds the web app WITHOUT any token and publishes the built files to the public repo
-# `japan-2027-web` (GitHub Pages). This repo and its data stay private. iPhones get access
-# through a private `#acces=…` link (see README).
+# Builds the web app WITHOUT any token and publishes it on this repo's GitHub Pages.
+# The repo is public (its data can be read by anyone); editing needs the private
+# `#acces=…` link (see README).
 on:
   push:
     tags: ["v*"]
@@ -10,12 +10,16 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
-  web:
+  build:
     runs-on: ubuntu-latest
-    env:
-      WEB_REPO: ${{ github.repository_owner }}/japan-2027-web
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +38,7 @@ jobs:
           VITE_GH_OWNER: ${{ github.repository_owner }}
           VITE_GH_REPO: ${{ github.event.repository.name }}
           VITE_GH_BRANCH: main
-          VITE_WEB_URL: https://${{ github.repository_owner }}.github.io/japan-2027-web/
+          VITE_WEB_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
 
       # Belt and braces: refuse to publish if anything looking like a GitHub token got into the build.
       - name: Check the build holds no token
@@ -44,14 +48,16 @@ jobs:
             exit 1
           fi
 
-      - name: Publish to the public repo
-        env:
-          DEPLOY_TOKEN: ${{ secrets.WEB_DEPLOY_TOKEN }}
-        run: |
-          touch dist/.nojekyll
-          cd dist
-          git init -q -b main
-          git add -A
-          git -c user.name="japan-2027 deploy" -c user.email="deploy@users.noreply.github.com" commit -q -m "Web app ${{ github.ref_name }}"
-          # The public repo only ever holds the latest build: its history is replaced each time.
-          git push -q -f "https://x-access-token:${DEPLOY_TOKEN}@github.com/${WEB_REPO}.git" main
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

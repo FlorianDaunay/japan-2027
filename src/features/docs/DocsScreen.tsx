@@ -1,28 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { Avatar } from "@/avatars/Avatar";
-import { ACCEPTED, allDocCategories, docCategoryEmoji, formatSize, groupDocs, kindOf, matchesQuery, type DocEntry, type LocalDoc } from "@/core/docs";
+import { ACCEPTED, allDocCategories, docCategoryEmoji, formatSize, groupDocs, kindOf, matchesQuery, type LocalDoc } from "@/core/docs";
 import { useT } from "@/i18n";
-import { useData } from "@/store/data";
-import { useMe } from "@/store/me";
 import { DocIcon, PencilIcon, PlusIcon, SearchIcon } from "@/ui/icons";
 import { DocEditor } from "./DocEditor";
 import { DocViewer } from "./DocViewer";
-import { DocError, useDocCategoryLabel, useDocs } from "./useDocs";
+import { useDocCategoryLabel, useDocs } from "./useDocs";
 
 export function DocsScreen() {
   const t = useT();
   const label = useDocCategoryLabel();
-  const { entries, importFiles, update, deleteDoc, imageUrl, openWith } = useDocs();
-  const profiles = useData((s) => s.data.profiles);
-  const photos = useMe((s) => s.photos);
+  const { docs, importFiles, update, deleteDoc, imageUrl, openWith } = useDocs();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<LocalDoc | null>(null);
-  const [viewing, setViewing] = useState<DocEntry | null>(null);
+  const [viewing, setViewing] = useState<LocalDoc | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const groups = groupDocs(entries.filter((e) => matchesQuery(e, query)));
+  const groups = groupDocs(docs.filter((d) => matchesQuery(d, query)));
 
   const pick = async (files: File[]) => {
     const { added, skipped } = await importFiles(files);
@@ -30,14 +25,14 @@ export function DocsScreen() {
     if (added.length === 1) setEditing(added[0]);
   };
 
-  const open = async (entry: DocEntry) => {
+  const open = async (doc: LocalDoc) => {
     setMessage(null);
-    if (kindOf(entry.doc.mime) === "image") return setViewing(entry);
-    setBusyId(entry.doc.id);
+    if (kindOf(doc.mime) === "image") return setViewing(doc);
+    setBusyId(doc.id);
     try {
-      await openWith(entry);
-    } catch (e) {
-      setMessage(e instanceof DocError ? e.message : t("docs.downloadError"));
+      await openWith(doc);
+    } catch {
+      setMessage(t("docs.openError"));
     } finally {
       setBusyId(null);
     }
@@ -65,7 +60,7 @@ export function DocsScreen() {
       </div>
       <p className="mb-5 text-sm text-text-muted">{t("docs.subtitle")}</p>
 
-      {entries.length > 0 && (
+      {docs.length > 0 && (
         <div className="input mb-5 flex items-center gap-2 py-0">
           <SearchIcon width={18} height={18} className="shrink-0 text-text-muted" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("docs.search")} className="min-w-0 flex-1 bg-transparent py-2.5 outline-none" />
@@ -74,7 +69,7 @@ export function DocsScreen() {
 
       {message && <p className="mb-4 rounded-tile bg-warning/10 px-3 py-2 text-sm font-semibold text-warning">{message}</p>}
 
-      {!entries.length && (
+      {!docs.length && (
         <button onClick={() => input.current?.click()} className="card flex w-full flex-col items-center gap-3 p-8 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-tile bg-accent/10 text-accent">
             <DocIcon width={28} height={28} />
@@ -83,44 +78,32 @@ export function DocsScreen() {
           <span className="btn-primary text-sm">{t("docs.add")}</span>
         </button>
       )}
-      {entries.length > 0 && !groups.length && <p className="py-6 text-center text-text-muted">{t("docs.noResult")}</p>}
+      {docs.length > 0 && !groups.length && <p className="py-6 text-center text-text-muted">{t("docs.noResult")}</p>}
 
       <div className="space-y-6">
-        {groups.map(({ category, entries: section }) => (
+        {groups.map(({ category, docs: section }) => (
           <section key={category}>
             <h2 className="section-title flex items-center gap-1.5">
               <span className="text-sm">{docCategoryEmoji(category)}</span>
               {label(category)}
             </h2>
             <div className="card divide-y divide-border">
-              {section.map((entry) => {
-                const owner = entry.source === "group" ? profiles[entry.doc.ownerId] : undefined;
-                return (
-                  <div key={entry.doc.id} className="flex items-center gap-3 p-2.5 pl-3">
-                    <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => open(entry)} disabled={busyId === entry.doc.id}>
-                      <Thumb entry={entry} loadUrl={imageUrl} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-bold">{entry.doc.title}</span>
-                        <span className="block truncate text-xs text-text-muted">
-                          {busyId === entry.doc.id ? t("docs.downloading") : entry.doc.note || `${kindOf(entry.doc.mime) === "pdf" ? "PDF" : "Image"} · ${formatSize(entry.doc.size)}`}
-                        </span>
-                        {entry.source === "local" && entry.doc.shared && <span className="mt-0.5 block text-[11px] font-semibold text-success">👥 {t("docs.shared")}</span>}
-                        {owner && (
-                          <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-text-secondary">
-                            <Avatar avatar={owner.avatar} color={owner.color} photo={photos[owner.id]} size={14} />
-                            {t("docs.sharedBy", { name: owner.name })}
-                          </span>
-                        )}
+              {section.map((doc) => (
+                <div key={doc.id} className="flex items-center gap-3 p-2.5 pl-3">
+                  <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => open(doc)} disabled={busyId === doc.id}>
+                    <Thumb doc={doc} loadUrl={imageUrl} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold">{doc.title}</span>
+                      <span className="block truncate text-xs text-text-muted">
+                        {busyId === doc.id ? t("docs.opening") : doc.note || `${kindOf(doc.mime) === "pdf" ? "PDF" : "Image"} · ${formatSize(doc.size)}`}
                       </span>
-                    </button>
-                    {entry.source === "local" && (
-                      <button className="p-2 text-text-secondary" onClick={() => setEditing(entry.doc)} aria-label={t("docs.edit")}>
-                        <PencilIcon width={18} height={18} />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                    </span>
+                  </button>
+                  <button className="p-2 text-text-secondary" onClick={() => setEditing(doc)} aria-label={t("docs.edit")}>
+                    <PencilIcon width={18} height={18} />
+                  </button>
+                </div>
+              ))}
             </div>
           </section>
         ))}
@@ -129,7 +112,7 @@ export function DocsScreen() {
       {editing && (
         <DocEditor
           doc={editing}
-          categories={allDocCategories(entries)}
+          categories={allDocCategories(docs)}
           onClose={() => setEditing(null)}
           onSave={update}
           onDelete={() => {
@@ -138,28 +121,28 @@ export function DocsScreen() {
           }}
         />
       )}
-      {viewing && <DocViewer entry={viewing} loadUrl={imageUrl} onOpenWith={() => openWith(viewing).catch(() => undefined)} onClose={() => setViewing(null)} />}
+      {viewing && <DocViewer doc={viewing} loadUrl={imageUrl} onOpenWith={() => openWith(viewing).catch(() => undefined)} onClose={() => setViewing(null)} />}
     </div>
   );
 }
 
-/** Small preview: the image itself for my images, an icon otherwise (group files load on open). */
-function Thumb({ entry, loadUrl }: { entry: DocEntry; loadUrl: (e: DocEntry) => Promise<string> }) {
+/** Small preview: the image itself, an icon for PDFs. */
+function Thumb({ doc, loadUrl }: { doc: LocalDoc; loadUrl: (d: LocalDoc) => Promise<string> }) {
   const [url, setUrl] = useState<string | null>(null);
-  const isLocalImage = entry.source === "local" && kindOf(entry.doc.mime) === "image";
+  const isImage = kindOf(doc.mime) === "image";
   useEffect(() => {
-    if (!isLocalImage) return;
+    if (!isImage) return;
     let live = true;
-    loadUrl(entry).then((u) => live && setUrl(u), () => undefined);
+    loadUrl(doc).then((u) => live && setUrl(u), () => undefined);
     return () => {
       live = false;
     };
-  }, [entry.doc.id, isLocalImage]);
+  }, [doc.id, isImage]);
 
   if (url) return <img src={url} alt="" className="h-12 w-12 shrink-0 rounded-tile object-cover" />;
   return (
     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-tile bg-surface-hover text-xl">
-      {kindOf(entry.doc.mime) === "pdf" ? "📕" : "🖼️"}
+      {kindOf(doc.mime) === "pdf" ? "📕" : "🖼️"}
     </span>
   );
 }

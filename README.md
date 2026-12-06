@@ -3,7 +3,8 @@
 App mobile (Android, iOS plus tard) pour organiser le voyage au Japon à plusieurs : profils, carte et points, itinéraires partagés, liens, documents. FR / EN.
 
 - **Pas de serveur, pas de compte.** Les données partagées sont des fichiers JSON dans [`data/`](data/) de ce repo (un fichier par élément), lus et écrits par l'app via l'API GitHub.
-- **Ce qui reste sur le téléphone** : le profil choisi, les photos de profil, les documents/screenshots (sauf si on choisit de les partager au groupe).
+- **Repo public** : tout le monde peut lire `data/` (lieux, itinéraires, liens, profils). Rien de privé ne doit y aller. Écrire demande un token.
+- **Ce qui reste sur le téléphone** : le profil choisi, les photos de profil, les documents/screenshots (jamais envoyés au repo).
 - Stack : React + Vite + TypeScript + Tailwind (système de thèmes `src/themes`), zustand, Capacitor 6 (Android).
 
 ## Développer
@@ -35,7 +36,7 @@ Le workflow [`android.yml`](.github/workflows/android.yml) compile un APK signé
 
 ### Sécurité du token
 
-Le token est intégré à l'APK : quelqu'un qui décompile l'APK peut le lire. Il est donc limité à ce seul repo et aux fichiers (pas d'admin, pas de workflows). Ne partager l'APK qu'au groupe. En cas de fuite : révoquer le token sur GitHub, en créer un nouveau, mettre à jour `DATA_TOKEN`, relancer le build. Tout l'historique des données est dans git, donc réversible.
+Le token est intégré à l'APK : quelqu'un qui décompile l'APK peut le lire et modifier les données. Il est donc limité à ce seul repo et aux fichiers (pas d'admin, pas de workflows). Ne partager l'APK qu'au groupe. En cas de fuite : révoquer le token sur GitHub, en créer un nouveau, mettre à jour `DATA_TOKEN`, relancer le build. Tout l'historique des données est dans git, donc réversible.
 
 ### Installer sur Android
 
@@ -43,19 +44,18 @@ Télécharger l'APK sur le téléphone, l'ouvrir, autoriser « Installer des app
 
 ## iPhone : web app (sans App Store)
 
-L'app web est publiée par [`web.yml`](.github/workflows/web.yml) dans le repo **public** `japan-2027-web` (GitHub Pages), qui ne contient **que l'app compilée, sans token ni données**. Ce repo-ci reste privé. Le workflow refuse de publier si un token se retrouve dans le build.
+L'app web est publiée par [`web.yml`](.github/workflows/web.yml) sur le GitHub Pages de ce repo, **sans aucun token dans le build** (le workflow refuse de publier sinon).
 
 ### Configuration unique
-1. Créer le repo public **`japan-2027-web`** (vide), puis *Settings → Pages* : *Deploy from a branch*, branche `main`, dossier `/ (root)`.
-2. Créer un token *fine-grained* **`japan-2027-web-deploy`** : uniquement `japan-2027-web`, **Contents : Read and write**. L'ajouter ici en secret **`WEB_DEPLOY_TOKEN`**.
-3. Créer un token *fine-grained* **`japan-2027-iphone`** : uniquement `japan-2027` (ce repo), **Contents : Read and write**. Il n'est stocké nulle part : il sert à fabriquer les liens d'accès.
+1. Repo **public**, puis *Settings → Pages → Source* : **GitHub Actions**.
+2. Créer un token *fine-grained* **`japan-2027-iphone`** : uniquement `japan-2027` (ce repo), **Contents : Read and write**. Il n'est stocké nulle part : il sert à fabriquer les liens d'accès.
 
-L'app web est publiée à chaque tag `v*` (ou *Actions → Web app (iPhone) → Run workflow*) sur `https://floriandaunay.github.io/japan-2027-web/`.
+L'app web est publiée à chaque tag `v*` (ou *Actions → Web app (iPhone) → Run workflow*) sur `https://floriandaunay.github.io/japan-2027/`.
 
 ### Donner l'accès à un ami
 Dans l'app : **Moi → Inviter un iPhone**, coller le token iPhone, *Copier le lien* et l'envoyer **en privé**. L'ami ouvre le lien dans Safari (la clé est mémorisée puis effacée de l'adresse), puis *Partager → Sur l'écran d'accueil*.
 
-Sans le lien, le site n'affiche qu'un écran « Accès réservé au groupe ». En cas de fuite : révoquer le token iPhone sur GitHub, en créer un autre, renvoyer des liens (les Android ne sont pas touchés).
+Sans le lien, le site n'affiche qu'un écran « Accès réservé au groupe » (les données restent lisibles dans le repo public, mais personne ne peut les modifier). En cas de fuite : révoquer le token iPhone sur GitHub, en créer un autre, renvoyer des liens (les Android ne sont pas touchés).
 
 Limites : supprimer l'icône de l'écran d'accueil efface les documents gardés sur l'iPhone ; les PDF s'ouvrent via le menu de partage d'iOS.
 
