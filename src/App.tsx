@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Shell } from "@/features/shell/Shell";
 import { MapScreen } from "@/features/map/MapScreen";
 import { DocsScreen } from "@/features/docs/DocsScreen";
+import { ImportScreen } from "@/features/import/ImportScreen";
 import { LinksScreen } from "@/features/links/LinksScreen";
 import { TripScreen } from "@/features/trips/TripScreen";
 import { TripsScreen } from "@/features/trips/TripsScreen";
@@ -39,6 +40,14 @@ export function App() {
   return (
     <HashRouter>
       <Routes>
+        <Route
+          path="/import"
+          element={
+            <div className="h-full overflow-y-auto">
+              <ImportScreen />
+            </div>
+          }
+        />
         <Route element={<Shell />}>
           <Route path="/map" element={<MapScreen />} />
           <Route path="/trips" element={<TripsScreen />} />

@@ -32,6 +32,8 @@ interface DataState extends Snapshot {
   /** Saves locally right away, then pushes to GitHub in the background. */
   save: <C extends Collection>(collection: C, entity: EntityMap[C], author: string) => Promise<void>;
   remove: (collection: Collection, id: string, author: string) => Promise<void>;
+  /** Adds many records in one commit; unlike `save`, kept locally only once GitHub has them. */
+  saveMany: <C extends Collection>(collection: C, entities: EntityMap[C][], author: string, message: string) => Promise<void>;
 }
 
 export const useData = create<DataState>()(
@@ -101,6 +103,20 @@ export const useData = create<DataState>()(
         } catch {
           set({ status: "error" });
         }
+      },
+
+      saveMany: async (collection, entities, author, message) => {
+        const now = Date.now();
+        const records = entities.map((e) => ({ ...e, updatedAt: now, updatedBy: author }));
+        let shas: Record<string, string> = {};
+        if (client) {
+          const files = records.map((r) => ({ path: pathFor(collection, r.id), text: JSON.stringify(r, null, 2) + "\n" }));
+          shas = await writes.run(() => client.commitFiles(files, message));
+        }
+        set((s) => ({
+          data: { ...s.data, [collection]: { ...s.data[collection], ...Object.fromEntries(records.map((r) => [r.id, r])) } },
+          shas: { ...s.shas, ...shas },
+        }));
       },
     }),
     {

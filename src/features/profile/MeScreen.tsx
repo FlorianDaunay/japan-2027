@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Avatar } from "@/avatars/Avatar";
 import { useT } from "@/i18n";
 import { useData } from "@/store/data";
@@ -66,6 +67,17 @@ export function MeScreen() {
             <SyncStatus />
           </div>
         </div>
+      </section>
+
+      <section>
+        <h2 className="section-title">{t("import.section")}</h2>
+        <Link to="/import" className="card flex items-center gap-3 p-4">
+          <span className="text-2xl">🗺️</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{t("import.title")}</span>
+            <span className="block text-xs text-text-muted">{t("import.entryHint")}</span>
+          </span>
+        </Link>
       </section>
 
       <InviteSection />

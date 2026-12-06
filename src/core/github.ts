@@ -29,6 +29,17 @@ export function fromBase64(b64: string): string {
   return new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
 }
 
+/** Git's id for a file's content, so a bulk commit needs no download to know its shas. */
+export async function gitBlobSha(text: string): Promise<string> {
+  const body = new TextEncoder().encode(text);
+  const header = new TextEncoder().encode(`blob ${body.length}\0`);
+  const bytes = new Uint8Array(header.length + body.length);
+  bytes.set(header);
+  bytes.set(body, header.length);
+  const digest = await crypto.subtle.digest("SHA-1", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 type Fetch = typeof fetch;
 
 /** The handful of GitHub REST calls the app needs. `fetch` is injected for tests. */
@@ -104,6 +115,33 @@ export class GitHubClient {
       if (!(error instanceof GitHubError) || (error.status !== 409 && error.status !== 422)) throw error;
       return (await send(await this.sha(path))).content.sha;
     }
+  }
+
+  /**
+   * Writes many files in ONE commit (imports): a single commit instead of one per file, which
+   * would be slow and hit GitHub's limits on content creation. Returns each file's blob sha.
+   * Retried once if someone pushed in between.
+   */
+  async commitFiles(files: { path: string; text: string }[], message: string): Promise<Record<string, string>> {
+    const { branch } = this.config;
+    const attempt = async () => {
+      const head = await this.request<{ object: { sha: string } }>(`/git/ref/heads/${encodeURIComponent(branch)}`);
+      const commit = await this.request<{ tree: { sha: string } }>(`/git/commits/${head.object.sha}`);
+      const tree = await this.request<{ sha: string }>(`/git/trees`, {
+        method: "POST",
+        body: JSON.stringify({ base_tree: commit.tree.sha, tree: files.map((f) => ({ path: f.path, mode: "100644", type: "blob", content: f.text })) }),
+      });
+      const next = await this.request<{ sha: string }>(`/git/commits`, { method: "POST", body: JSON.stringify({ message, tree: tree.sha, parents: [head.object.sha] }) });
+      await this.request(`/git/refs/heads/${encodeURIComponent(branch)}`, { method: "PATCH", body: JSON.stringify({ sha: next.sha }) });
+    };
+    try {
+      await attempt();
+    } catch (error) {
+      if (!(error instanceof GitHubError) || error.status !== 422) throw error;
+      await attempt();
+    }
+    const shas = await Promise.all(files.map((f) => gitBlobSha(f.text)));
+    return Object.fromEntries(files.map((f, i) => [f.path, shas[i]]));
   }
 
   async remove(path: string, message: string, sha?: string): Promise<void> {

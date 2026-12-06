@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GitHubClient, fromBase64, toBase64 } from "./github";
+import { GitHubClient, fromBase64, gitBlobSha, toBase64 } from "./github";
 import { diffTree, parsePath, pathFor } from "./paths";
 import { Queue, emptySnapshot, pull } from "./sync";
 
@@ -108,6 +108,42 @@ describe("put / remove", () => {
     expect(gh.repo.has("data/links/l.json")).toBe(true);
     await gh.client.remove("data/links/l.json", "del");
     expect(gh.repo.has("data/links/l.json")).toBe(false);
+  });
+});
+
+describe("commitFiles", () => {
+  it("computes git's blob sha", async () => {
+    expect(await gitBlobSha("hello\n")).toBe("ce013625030ba8dba906f756967f9e9ca394464a");
+  });
+
+  it("writes every file in one commit and retries once when the branch moved", async () => {
+    const calls: string[] = [];
+    let patches = 0;
+    const fetchImpl = (async (url: string, init: RequestInit = {}) => {
+      const path = url.replace("https://api.github.com/repos/o/r", "");
+      calls.push(`${init.method ?? "GET"} ${path}`);
+      const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+      if (path === "/git/ref/heads/main") return json(200, { object: { sha: "head" } });
+      if (path === "/git/commits/head") return json(200, { tree: { sha: "tree0" } });
+      if (path === "/git/trees") {
+        expect(JSON.parse(String(init.body)).tree).toHaveLength(2);
+        return json(201, { sha: "tree1" });
+      }
+      if (path === "/git/commits") return json(201, { sha: "c1" });
+      if (path === "/git/refs/heads/main") return ++patches === 1 ? json(422, {}) : json(200, {});
+      return json(404, {});
+    }) as typeof fetch;
+    const client = new GitHubClient({ owner: "o", repo: "r", branch: "main", token: "t" }, fetchImpl);
+
+    const shas = await client.commitFiles(
+      [
+        { path: "data/points/a.json", text: "hello\n" },
+        { path: "data/points/b.json", text: "{}\n" },
+      ],
+      "import"
+    );
+    expect(shas["data/points/a.json"]).toBe("ce013625030ba8dba906f756967f9e9ca394464a");
+    expect(calls.filter((c) => c === "PATCH /git/refs/heads/main")).toHaveLength(2);
   });
 });
 
